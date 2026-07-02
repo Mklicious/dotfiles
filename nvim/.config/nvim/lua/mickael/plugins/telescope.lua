@@ -1,51 +1,83 @@
 return {
-  "nvim-telescope/telescope.nvim",
-  branch = "0.1.x",
-  dependencies = {
-    "nvim-lua/plenary.nvim",
-    { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
+    'nvim-telescope/telescope.nvim', version = '0.2.*',
+    dependencies = {
+        'nvim-lua/plenary.nvim',
+        -- optional but recommended
+        { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
     "nvim-tree/nvim-web-devicons",
-    "folke/todo-comments.nvim",
-  },
-  config = function()
-    local telescope = require("telescope")
-    local actions = require("telescope.actions")
-    local transform_mod = require("telescope.actions.mt").transform_mod
-
-    local trouble = require("trouble")
-    local trouble_telescope = require("trouble.sources.telescope")
-
-    -- or create your custom action
-    local custom_actions = transform_mod({
-      open_trouble_qflist = function(prompt_bufnr)
-        trouble.toggle("quickfix")
-      end,
-    })
-
-    telescope.setup({
-      defaults = {
-        path_display = { "smart" },
-        mappings = {
-          i = {
-            ["<C-k>"] = actions.move_selection_previous, -- move to prev result
-            ["<C-j>"] = actions.move_selection_next, -- move to next result
-            ["<C-q>"] = actions.send_selected_to_qflist + custom_actions.open_trouble_qflist,
-            ["<C-t>"] = trouble_telescope.open,
-          },
+    },
+    config = function()
+      local telescope = require('telescope')
+      local builtin = require('telescope.builtin')
+      telescope.setup({
+        defaults = {
+          file_ignore_patterns = {},   -- n’ignore rien par défaut
+          hidden = true,               -- montre fichiers cachés (.env, etc.)
         },
-      },
-    })
+        pickers = {
+          find_files = {
+            hidden = true,             -- important pour Nx (apps/.cache, libs, etc.)
+            no_ignore = false,         -- si tu veux voir les fichiers ignorés -> passe à true
+          }
+        },
+        extensions = {
+          fzf = {
+            fuzzy = true,
+            override_generic_sorter = true,
+            override_file_sorter = true,
+            case_mode = "smart_case",
+          },
+        }
+      })
 
-    telescope.load_extension("fzf")
+      vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = 'Telescope find files' })
+      vim.keymap.set('n', '<leader>sF',
+        function()
+          builtin.find_files({ hidden = true, no_ignore = true })
+        end,
+      { desc = 'Telescope find  all files' })
+      vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = 'Telescope live grep' })
 
-    -- set keymaps
-    local keymap = vim.keymap -- for conciseness
+      vim.keymap.set('n', '<leader>sG',
+        function()
+          builtin.live_grep({
+            additional_args = function()
+              return { "--no-ignore", "--hidden", "--follow" }
+            end})
+        end,
+      { desc = 'Telescope live grep all files' })
+      vim.keymap.set('n', '<leader> ', builtin.buffers, { desc = 'Telescope buffers' })
+      vim.keymap.set('n', '<leader>fh', builtin.help_tags, { desc = 'Telescope help tags' })
 
-    keymap.set("n", "<leader>sf", "<cmd>Telescope find_files<cr>", { desc = "Fuzzy find files in cwd" })
-    keymap.set("n", "<leader>fr", "<cmd>Telescope oldfiles<cr>", { desc = "Fuzzy find recent files" })
-    keymap.set("n", "<leader>sg", "<cmd>Telescope live_grep<cr>", { desc = "Find string in cwd" })
-    keymap.set("n", "<leader>sw", "<cmd>Telescope grep_string<cr>", { desc = "Find string under cursor in cwd" })
-    keymap.set('n', '<leader>?', require('telescope.builtin').oldfiles, { desc = '[?] Find recently opened files' })
-    keymap.set('n', '<leader><space>', require('telescope.builtin').buffers, { desc = '[ ] Find existing buffers' })
-  end,
+      -- Nest
+      -- Recherche dans /apps uniquement
+      vim.keymap.set('n', '<leader>sa', function()
+        builtin.find_files({ cwd = "apps", hidden = true })
+      end, { desc = 'Find files in apps/' })
+
+      -- Recherche dans /libs uniquement
+      vim.keymap.set('n', '<leader>sl', function()
+        builtin.find_files({ cwd = "libs", hidden = true })
+      end, { desc = 'Find files in libs/' })
+
+      -- Grep dans apps/*
+      vim.keymap.set('n', '<leader>sgA', function()
+        builtin.live_grep({
+          cwd = "apps",
+          additional_args = function()
+            return { "--hidden", "--follow" }
+          end
+        })
+      end, { desc = 'Live grep in apps/' })
+
+      -- Grep dans libs/*
+      vim.keymap.set('n', '<leader>sgL', function()
+        builtin.live_grep({
+          cwd = "libs",
+          additional_args = function()
+            return { "--hidden", "--follow" }
+          end
+        })
+      end, { desc = 'Live grep in libs/' })
+    end,
 }
